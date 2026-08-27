@@ -128,6 +128,15 @@ When **Continue On Fail** is enabled, an unsuccessful input item returns a struc
 
 An importable scheduling example is available at [`examples/schedule-post.json`](examples/schedule-post.json). Replace the placeholder workspace and social account IDs, then select a Postoria credential.
 
+## Real-world workflow example: Car OS Media
+
+[Car OS Media](https://caros.bilsimaging.com/) is a free workflow by [bilsimaging](https://bilsimaging.com/) that turns one car photo into a reviewed automotive campaign and publishes it through Postoria.
+
+The workflow combines Telegram intake, five AI creative roles, GPT Image 2 hero frames, optional LTX 2.3 video generation, two human approval checkpoints, and Postoria media import and publishing. It discovers the available Postoria workspace and connected accounts at runtime, then lets the user publish immediately, schedule the campaign, or keep the generated asset for later.
+
+- [Get the Car OS Media template from n8n](https://n8n.io/workflows/18694-create-and-publish-car-campaigns-from-one-photo-with-gpt-5-gpt-image-2-ltx-23-and-postoria/)
+- [See how the workflow uses Postoria](https://postoria.io/help-center/how-to-use-postoria-n8n-integration#real-world-workflow-example-car-os-media)
+
 ## Development
 
 Requirements:

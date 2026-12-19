@@ -1,15 +1,28 @@
 import type { IDataObject, IExecuteFunctions } from 'n8n-workflow';
 import { NodeOperationError, sleep } from 'n8n-workflow';
-import { DEFAULT_MEDIA_TIMEOUT_SECONDS, MEDIA_POLL_INTERVAL_MS } from '../shared/constants';
+import {
+	DEFAULT_MEDIA_TIMEOUT_SECONDS,
+	MAX_EXTERNAL_VIDEO_BYTES,
+	MAX_MEDIA_TIMEOUT_SECONDS,
+	MEDIA_POLL_INTERVAL_MS,
+} from '../shared/constants';
 import { postoriaApiRequest, uploadToSignedUrl } from '../shared/transport';
 import type { MediaResponse, MediaUploadResponse } from '../shared/types';
-import { optionalString, parsePositiveInteger, validateUploadMetadata } from '../shared/utils';
+import {
+	getWorkspaceId,
+	nonNegativeInteger,
+	optionalString,
+	parameterObject,
+	parsePositiveInteger,
+	validateUploadMetadata,
+} from '../shared/utils';
 
-function getWorkspaceId(context: IExecuteFunctions, itemIndex: number): number {
-	return parsePositiveInteger(
-		context.getNodeParameter('workspaceId', itemIndex, undefined, { extractValue: true }),
-		'Workspace ID',
-	);
+function thumbnailOptions(context: IExecuteFunctions, itemIndex: number): IDataObject {
+	const options = parameterObject(context, 'mediaOptions', itemIndex);
+	if (options.thumbnailTimestampMs === undefined) return {};
+	return {
+		thumbnail_timestamp_ms: nonNegativeInteger(options.thumbnailTimestampMs, 'Thumbnail Timestamp'),
+	};
 }
 
 function mediaProcessingError(
@@ -55,36 +68,55 @@ function mediaTimeoutError(
 	return error;
 }
 
+function isReady(media: MediaResponse): boolean {
+	return media.status === 'ready' && media.file_id != null;
+}
+
+function readMedia(context: IExecuteFunctions, workspaceId: number, mediaId: number) {
+	return (postoriaApiRequest<MediaResponse>).call(
+		context,
+		'GET',
+		`/v1/workspaces/${workspaceId}/media/${mediaId}`,
+	);
+}
+
 async function waitForMediaReady(
 	context: IExecuteFunctions,
 	workspaceId: number,
 	initialMedia: MediaResponse,
 	timeoutSeconds: number,
 	itemIndex: number,
+	thumbnailRequested: boolean,
 ): Promise<MediaResponse> {
 	const deadline = Date.now() + timeoutSeconds * 1_000;
+	const thumbnailId = initialMedia.thumbnail_media_id;
 	let media = initialMedia;
+	let thumbnail: MediaResponse | undefined;
 
 	while (true) {
-		if (media.status === 'ready' && media.file_id != null) {
-			return media;
+		if (media.status === 'failed') throw mediaProcessingError(context, media, itemIndex);
+		if (thumbnailId != null && (!thumbnail || !isReady(thumbnail))) {
+			thumbnail = await readMedia(context, workspaceId, thumbnailId);
+			if (thumbnail.status === 'failed') throw mediaProcessingError(context, thumbnail, itemIndex);
 		}
-
-		if (media.status === 'failed') {
-			throw mediaProcessingError(context, media, itemIndex);
+		if (isReady(media) && (!thumbnail || isReady(thumbnail))) {
+			if (thumbnailRequested && thumbnailId == null) {
+				throw new NodeOperationError(
+					context.getNode(),
+					'Postoria did not return the requested thumbnail ID',
+					{ itemIndex },
+				);
+			}
+			return thumbnailId == null ? media : { ...media, thumbnail_media_id: thumbnailId };
 		}
 
 		const remaining = deadline - Date.now();
 		if (remaining <= 0) {
-			throw mediaTimeoutError(context, media.id, timeoutSeconds, itemIndex);
+			const pendingId = isReady(media) && thumbnail ? thumbnail.id : media.id;
+			throw mediaTimeoutError(context, pendingId, timeoutSeconds, itemIndex);
 		}
-
 		await sleep(Math.min(MEDIA_POLL_INTERVAL_MS, remaining));
-		media = await (postoriaApiRequest<MediaResponse>).call(
-			context,
-			'GET',
-			`/v1/workspaces/${workspaceId}/media/${media.id}`,
-		);
+		if (!isReady(media)) media = await readMedia(context, workspaceId, media.id);
 	}
 }
 
@@ -92,7 +124,7 @@ function processingTimeout(context: IExecuteFunctions, itemIndex: number): numbe
 	const value = Number(
 		context.getNodeParameter('processingTimeout', itemIndex, DEFAULT_MEDIA_TIMEOUT_SECONDS),
 	);
-	if (!Number.isFinite(value) || value < 5 || value > 3_600) {
+	if (!Number.isFinite(value) || value < 5 || value > MAX_MEDIA_TIMEOUT_SECONDS) {
 		throw new NodeOperationError(
 			context.getNode(),
 			'Processing Timeout must be between 5 and 3600 seconds',
@@ -142,6 +174,13 @@ async function uploadBinary(
 		throw new NodeOperationError(context.getNode(), error as Error, { itemIndex });
 	}
 
+	const timeout = processingTimeout(context, itemIndex);
+	const thumbnail = thumbnailOptions(context, itemIndex);
+	if (thumbnail.thumbnail_timestamp_ms !== undefined && !contentType.startsWith('video/')) {
+		throw new NodeOperationError(context.getNode(), 'Thumbnail Timestamp requires a video', {
+			itemIndex,
+		});
+	}
 	const upload = await (postoriaApiRequest<MediaUploadResponse>).call(
 		context,
 		'POST',
@@ -149,6 +188,7 @@ async function uploadBinary(
 		{
 			name: fileName,
 			content_type: contentType,
+			...thumbnail,
 		},
 	);
 	const mediaId = parsePositiveInteger(upload.id, 'Media ID');
@@ -174,22 +214,20 @@ async function uploadBinary(
 		'POST',
 		`/v1/workspaces/${workspaceId}/media/${mediaId}/complete`,
 	);
+	if (upload.thumbnail_media_id != null) completed.thumbnail_media_id ??= upload.thumbnail_media_id;
 	return [
 		await waitForMediaReady(
 			context,
 			workspaceId,
 			completed,
-			processingTimeout(context, itemIndex),
+			timeout,
 			itemIndex,
+			thumbnail.thumbnail_timestamp_ms !== undefined,
 		),
 	];
 }
 
-async function importFromUrl(
-	context: IExecuteFunctions,
-	itemIndex: number,
-	workspaceId: number,
-): Promise<IDataObject[]> {
+function mediaUrl(context: IExecuteFunctions, itemIndex: number): string {
 	const value = String(context.getNodeParameter('url', itemIndex)).trim();
 	let url: URL;
 	try {
@@ -203,20 +241,54 @@ async function importFromUrl(
 	if (url.protocol !== 'https:') {
 		throw new NodeOperationError(context.getNode(), 'URL must use HTTPS', { itemIndex });
 	}
+	return url.toString();
+}
 
+async function registerExternalMedia(
+	context: IExecuteFunctions,
+	itemIndex: number,
+	workspaceId: number,
+): Promise<IDataObject[]> {
+	const fileSize = parsePositiveInteger(
+		context.getNodeParameter('fileSize', itemIndex),
+		'File Size',
+	);
+	if (fileSize > MAX_EXTERNAL_VIDEO_BYTES) {
+		throw new NodeOperationError(context.getNode(), 'External videos cannot exceed 5 GiB', {
+			itemIndex,
+		});
+	}
+	return [
+		await (postoriaApiRequest<MediaResponse>).call(
+			context,
+			'POST',
+			`/v1/workspaces/${workspaceId}/media/external`,
+			{ url: mediaUrl(context, itemIndex), media_type: 'video', file_size: fileSize },
+		),
+	];
+}
+
+async function importFromUrl(
+	context: IExecuteFunctions,
+	itemIndex: number,
+	workspaceId: number,
+): Promise<IDataObject[]> {
+	const timeout = processingTimeout(context, itemIndex);
+	const thumbnail = thumbnailOptions(context, itemIndex);
 	const media = await (postoriaApiRequest<MediaResponse>).call(
 		context,
 		'POST',
 		`/v1/workspaces/${workspaceId}/media/imports`,
-		{ url: url.toString() },
+		{ url: mediaUrl(context, itemIndex), ...thumbnail },
 	);
 	return [
 		await waitForMediaReady(
 			context,
 			workspaceId,
 			media,
-			processingTimeout(context, itemIndex),
+			timeout,
 			itemIndex,
+			thumbnail.thumbnail_timestamp_ms !== undefined,
 		),
 	];
 }
@@ -227,12 +299,7 @@ async function getMedia(
 	workspaceId: number,
 ): Promise<IDataObject[]> {
 	const mediaId = parsePositiveInteger(context.getNodeParameter('mediaId', itemIndex), 'Media ID');
-	const response = await (postoriaApiRequest<MediaResponse>).call(
-		context,
-		'GET',
-		`/v1/workspaces/${workspaceId}/media/${mediaId}`,
-	);
-	return [response];
+	return [await readMedia(context, workspaceId, mediaId)];
 }
 
 export async function executeMediaOperation(
@@ -247,6 +314,8 @@ export async function executeMediaOperation(
 			return getMedia(this, itemIndex, workspaceId);
 		case 'importFromUrl':
 			return importFromUrl(this, itemIndex, workspaceId);
+		case 'registerExternalMedia':
+			return registerExternalMedia(this, itemIndex, workspaceId);
 		case 'uploadBinary':
 			return uploadBinary(this, itemIndex, workspaceId);
 		default:

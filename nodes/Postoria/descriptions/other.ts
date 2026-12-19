@@ -6,6 +6,23 @@ export const otherResourceProperties: INodeProperties[] = [
 		name: 'operation',
 		type: 'options',
 		noDataExpression: true,
+		displayOptions: { show: { resource: ['usage'] } },
+		options: [
+			{
+				name: 'Get',
+				value: 'get',
+				action: 'Get plan usage',
+				description:
+					'Get plan limits, usage and X credits across owned workspaces. Requires your own paid plan.',
+			},
+		],
+		default: 'get',
+	},
+	{
+		displayName: 'Operation',
+		name: 'operation',
+		type: 'options',
+		noDataExpression: true,
 		displayOptions: {
 			show: {
 				resource: ['workspace'],

@@ -4,7 +4,8 @@ export const POSTORIA_API_BASE_URL = 'https://api.postoria.io';
 export const MEDIA_POLL_INTERVAL_MS = 5_000;
 export const DEFAULT_MEDIA_TIMEOUT_SECONDS = 600;
 export const MAX_MEDIA_TIMEOUT_SECONDS = 3_600;
-export const MAX_POSTS_PAGE_SIZE = 100;
+export const MAX_PAGE_SIZE = 100;
+export const MAX_EXTERNAL_VIDEO_BYTES = 5_368_709_120;
 
 export const NETWORK_OPTIONS: INodePropertyOptions[] = [
 	{ name: 'Bluesky', value: 'bluesky' },
@@ -13,6 +14,7 @@ export const NETWORK_OPTIONS: INodePropertyOptions[] = [
 	{ name: 'Instagram', value: 'instagram' },
 	{ name: 'LinkedIn', value: 'linkedin' },
 	{ name: 'Pinterest', value: 'pinterest' },
+	{ name: 'Reddit', value: 'reddit' },
 	{ name: 'Telegram', value: 'telegram' },
 	{ name: 'Threads', value: 'threads' },
 	{ name: 'TikTok', value: 'tiktok' },
@@ -31,6 +33,7 @@ export const POST_STATUS_OPTIONS: INodePropertyOptions[] = [
 
 export const CONTENT_TYPE_OPTIONS: INodePropertyOptions[] = [
 	{ name: 'Carousel', value: 'carousel' },
+	{ name: 'Document', value: 'document' },
 	{ name: 'Image', value: 'image' },
 	{ name: 'Link', value: 'link' },
 	{ name: 'Reel', value: 'reel' },
@@ -40,6 +43,7 @@ export const CONTENT_TYPE_OPTIONS: INodePropertyOptions[] = [
 ];
 
 export const REPOST_FREQUENCY_OPTIONS: INodePropertyOptions[] = [
+	{ name: 'Do Not Repeat', value: 'do_not_repeat' },
 	...Array.from({ length: 60 }, (_, index) => {
 		const days = index + 1;
 		return {

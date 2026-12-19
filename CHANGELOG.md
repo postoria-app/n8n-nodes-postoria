@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented in this file.
 
+## Unreleased
+
+### Added
+
+- Plan usage, four post and account analytics operations, and eight Social Inbox operations.
+- External video registration, video frame extraction and ordered attachments with optional covers.
+- Facebook, Instagram, Pinterest, Google Business Profile and Tumblr settings, YouTube paid promotion disclosure and AI disclosure.
+- Document selection, explicit repost disabling, Reddit filters, team and account labels, and rate-limit retry information.
+
 ## 1.0.1 - 2026-07-14
 
 ### Fixed

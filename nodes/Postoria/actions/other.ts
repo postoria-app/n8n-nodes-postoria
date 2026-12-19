@@ -7,14 +7,7 @@ import type {
 	SocialAccountResponse,
 	WorkspaceResponse,
 } from '../shared/types';
-import { parsePositiveInteger } from '../shared/utils';
-
-function getWorkspaceId(context: IExecuteFunctions, itemIndex: number): number {
-	return parsePositiveInteger(
-		context.getNodeParameter('workspaceId', itemIndex, undefined, { extractValue: true }),
-		'Workspace ID',
-	);
-}
+import { getWorkspaceId } from '../shared/utils';
 
 export async function executeOtherResourceOperation(
 	this: IExecuteFunctions,
@@ -22,6 +15,9 @@ export async function executeOtherResourceOperation(
 ): Promise<IDataObject[]> {
 	const resource = this.getNodeParameter('resource', itemIndex) as string;
 	const operation = this.getNodeParameter('operation', itemIndex) as string;
+	if (resource === 'usage' && operation === 'get') {
+		return [await (postoriaApiRequest<IDataObject>).call(this, 'GET', '/v1/usage')];
+	}
 	if (operation !== 'getMany') {
 		throw new NodeOperationError(
 			this.getNode(),

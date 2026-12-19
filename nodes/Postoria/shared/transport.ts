@@ -4,6 +4,7 @@ import type {
 	IHttpRequestMethods,
 	IHttpRequestOptions,
 	ILoadOptionsFunctions,
+	IN8nHttpFullResponse,
 	JsonObject,
 } from 'n8n-workflow';
 import { NodeApiError, NodeOperationError } from 'n8n-workflow';
@@ -97,6 +98,13 @@ function findApiError(error: unknown): PostoriaApiErrorData | undefined {
 	};
 }
 
+function secondsHeader(headers: unknown, name: string): number | undefined {
+	if (!isRecord(headers)) return undefined;
+	const header = Object.entries(headers).find(([key]) => key.toLowerCase() === name);
+	const value = String(header?.[1] ?? '');
+	return /^\d+$/.test(value) && Number.isSafeInteger(Number(value)) ? Number(value) : undefined;
+}
+
 function toPostoriaNodeApiError(context: RequestContext, error: unknown): NodeApiError {
 	const apiError = findApiError(error);
 
@@ -107,6 +115,12 @@ function toPostoriaNodeApiError(context: RequestContext, error: unknown): NodeAp
 		return error;
 	}
 	const httpCode = findHttpCode(error);
+	const headers =
+		httpCode === '429'
+			? (nestedValue(error, ['headers']) ?? nestedValue(error, ['response', 'headers']))
+			: undefined;
+	const retryAfter = secondsHeader(headers, 'retry-after');
+	const rateLimitReset = secondsHeader(headers, 'x-ratelimit-reset');
 	const fallbackMessage =
 		error instanceof NodeApiError
 			? error.description || error.message
@@ -119,6 +133,8 @@ function toPostoriaNodeApiError(context: RequestContext, error: unknown): NodeAp
 	if (apiError?.code) descriptionParts.push(`Code: ${apiError.code}`);
 	if (apiError?.param) descriptionParts.push(`Parameter: ${apiError.param}`);
 	if (apiError?.request_id) descriptionParts.push(`Request ID: ${apiError.request_id}`);
+	if (retryAfter !== undefined) descriptionParts.push(`Retry after ${retryAfter} seconds`);
+	if (rateLimitReset !== undefined) descriptionParts.push(`Rate limit reset: ${rateLimitReset}`);
 
 	const errorResponse: JsonObject = {
 		message,
@@ -137,6 +153,8 @@ function toPostoriaNodeApiError(context: RequestContext, error: unknown): NodeAp
 		...(apiError?.param ? { param: apiError.param } : {}),
 		...(apiError?.details !== undefined ? { details: toJsonValue(apiError.details) } : {}),
 		...(apiError?.request_id ? { request_id: apiError.request_id } : {}),
+		...(retryAfter !== undefined ? { retry_after_seconds: retryAfter } : {}),
+		...(rateLimitReset !== undefined ? { rate_limit_reset: rateLimitReset } : {}),
 		...(httpCode ? { http_code: httpCode } : {}),
 	};
 
@@ -155,6 +173,9 @@ export async function postoriaApiRequest<T>(
 		baseURL: POSTORIA_API_BASE_URL,
 		url: resource,
 		json: true,
+		// Read status and headers before n8n wraps errors and discards retry metadata.
+		returnFullResponse: true,
+		ignoreHttpStatusErrors: true,
 	};
 
 	if (body !== undefined) options.body = body;
@@ -163,15 +184,20 @@ export async function postoriaApiRequest<T>(
 		options.arrayFormat = 'repeat';
 	}
 
+	let response: IN8nHttpFullResponse;
 	try {
-		return (await this.helpers.httpRequestWithAuthentication.call(
+		response = (await this.helpers.httpRequestWithAuthentication.call(
 			this,
 			'postoriaApi',
 			options,
-		)) as T;
+		)) as IN8nHttpFullResponse;
 	} catch (error) {
 		throw toPostoriaNodeApiError(this, error);
 	}
+	if (response.statusCode < 200 || response.statusCode >= 300) {
+		throw toPostoriaNodeApiError(this, response);
+	}
+	return response.body as T;
 }
 
 export async function uploadToSignedUrl(

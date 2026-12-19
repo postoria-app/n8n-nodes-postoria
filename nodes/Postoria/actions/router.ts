@@ -1,5 +1,7 @@
 import type { IDataObject, IExecuteFunctions } from 'n8n-workflow';
 import { NodeOperationError } from 'n8n-workflow';
+import { executeAnalyticsOperation } from './analytics';
+import { executeInboxOperation } from './inbox';
 import { executeMediaOperation } from './media';
 import { executeOtherResourceOperation } from './other';
 import { executePostOperation } from './post';
@@ -16,7 +18,18 @@ export async function executeOperation(
 	if (resource === 'media') {
 		return executeMediaOperation.call(this, itemIndex);
 	}
-	if (resource === 'workspace' || resource === 'socialAccount' || resource === 'queue') {
+	if (resource === 'analytics') {
+		return executeAnalyticsOperation.call(this, itemIndex);
+	}
+	if (resource === 'socialInbox') {
+		return executeInboxOperation.call(this, itemIndex);
+	}
+	if (
+		resource === 'workspace' ||
+		resource === 'socialAccount' ||
+		resource === 'queue' ||
+		resource === 'usage'
+	) {
 		return executeOtherResourceOperation.call(this, itemIndex);
 	}
 

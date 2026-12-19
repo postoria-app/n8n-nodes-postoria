@@ -171,5 +171,5 @@ test('network filters use the canonical Public API values', () => {
 		assert.doesNotMatch(constantsSource, new RegExp(`value: '${value}'`));
 	}
 
-	assert.doesNotMatch(constantsSource, /name: 'Reddit'/);
+	assert.match(constantsSource, /name: 'Reddit', value: 'reddit'/);
 });

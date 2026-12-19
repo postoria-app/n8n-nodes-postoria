@@ -7,6 +7,8 @@ import type {
 } from 'n8n-workflow';
 import { NodeApiError, NodeConnectionTypes, NodeOperationError } from 'n8n-workflow';
 import { executeOperation } from './actions/router';
+import { analyticsProperties } from './descriptions/analytics';
+import { inboxProperties } from './descriptions/inbox';
 import { resourceProperty, simplifyPostProperty, workspaceProperty } from './descriptions/common';
 import { mediaProperties } from './descriptions/media';
 import { otherResourceProperties } from './descriptions/other';
@@ -23,7 +25,8 @@ export class Postoria implements INodeType {
 		group: ['output'],
 		version: 1,
 		subtitle: '={{$parameter["operation"] + ": " + $parameter["resource"]}}',
-		description: 'Publish, schedule, and manage social media content with Postoria',
+		description:
+			'Publish social posts, check plan usage, read analytics and manage Social Inbox with Postoria',
 		defaults: {
 			name: 'Postoria',
 		},
@@ -38,10 +41,14 @@ export class Postoria implements INodeType {
 		],
 		properties: [
 			resourceProperty,
+			analyticsProperties[0],
+			inboxProperties[0],
 			postProperties[0],
 			mediaProperties[0],
 			...otherResourceProperties,
 			workspaceProperty,
+			...analyticsProperties.slice(1),
+			...inboxProperties.slice(1),
 			...postProperties.slice(1),
 			...mediaProperties.slice(1),
 			simplifyPostProperty,

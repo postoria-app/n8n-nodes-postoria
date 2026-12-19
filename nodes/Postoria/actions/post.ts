@@ -1,34 +1,20 @@
 import type { IDataObject, IExecuteFunctions } from 'n8n-workflow';
 import { NodeOperationError } from 'n8n-workflow';
-import { MAX_POSTS_PAGE_SIZE } from '../shared/constants';
+import { buildPostOptions } from './postOptions';
+import { getMany } from '../shared/pagination';
 import { toUtcIso } from '../shared/dateTime';
 import { postoriaApiRequest } from '../shared/transport';
-import type { PostResponse, PostoriaListResponse } from '../shared/types';
+import type { PostResponse } from '../shared/types';
 import {
 	compactObject,
-	isRecord,
+	getWorkspaceId,
+	parameterObject,
 	optionalString,
 	parsePositiveInteger,
 	parsePositiveIntegerList,
 	parseStringList,
 	simplifyPost,
 } from '../shared/utils';
-
-function getWorkspaceId(context: IExecuteFunctions, itemIndex: number): number {
-	const value = context.getNodeParameter('workspaceId', itemIndex, undefined, {
-		extractValue: true,
-	});
-	return parsePositiveInteger(value, 'Workspace ID');
-}
-
-function parameterObject(
-	context: IExecuteFunctions,
-	name: string,
-	itemIndex: number,
-): Record<string, unknown> {
-	const value = context.getNodeParameter(name, itemIndex, {}) as unknown;
-	return isRecord(value) ? value : {};
-}
 
 function buildYouTubeOptions(
 	context: IExecuteFunctions,
@@ -44,6 +30,7 @@ function buildYouTubeOptions(
 		visibility: optionalString(options.visibility),
 		category: optionalString(options.category),
 		made_for_kids: options.madeForKids,
+		has_paid_product_placement: options.hasPaidProductPlacement,
 		video_language: optionalString(options.videoLanguage),
 		recording_date: recordingDate ? toUtcIso(recordingDate, context.getTimezone()) : undefined,
 		tags,
@@ -132,7 +119,7 @@ async function createPost(
 		publish_mode: publishMode,
 		social_account_ids: socialAccountIds,
 		content_type: optionalString(additionalFields.contentType),
-		media_ids: mediaIds,
+		...buildPostOptions(context, itemIndex, additionalFields, mediaIds),
 		caption: optionalString(context.getNodeParameter('caption', itemIndex, '')),
 		link_url: optionalString(context.getNodeParameter('linkUrl', itemIndex, '')),
 		first_comment: optionalString(additionalFields.firstComment),
@@ -214,55 +201,12 @@ async function getManyPosts(
 	itemIndex: number,
 	workspaceId: number,
 ): Promise<IDataObject[]> {
-	const returnAll = context.getNodeParameter('returnAll', itemIndex, false) as boolean;
-	const requestedLimit = returnAll
-		? Number.POSITIVE_INFINITY
-		: Number(context.getNodeParameter('limit', itemIndex, 50));
-	const baseQuery = buildListQuery(context, itemIndex);
-	const posts: PostResponse[] = [];
-	const seenCursors = new Set<string>();
-	let cursor: string | undefined;
-
-	do {
-		const remaining = requestedLimit - posts.length;
-		if (remaining <= 0) break;
-
-		const pageSize = returnAll ? MAX_POSTS_PAGE_SIZE : Math.min(MAX_POSTS_PAGE_SIZE, remaining);
-		const query: IDataObject = {
-			...baseQuery,
-			limit: pageSize,
-			...(cursor ? { cursor } : {}),
-		};
-		const response = await (postoriaApiRequest<PostoriaListResponse<PostResponse>>).call(
-			context,
-			'GET',
-			`/v1/workspaces/${workspaceId}/posts`,
-			undefined,
-			query,
-		);
-
-		posts.push(...response.data.slice(0, remaining));
-		if (!response.pagination.has_more) break;
-
-		const nextCursor = response.pagination.next_cursor ?? undefined;
-		if (!nextCursor) {
-			throw new NodeOperationError(
-				context.getNode(),
-				'Postoria indicated that more posts are available but did not return a cursor',
-				{ itemIndex },
-			);
-		}
-		if (seenCursors.has(nextCursor)) {
-			throw new NodeOperationError(
-				context.getNode(),
-				'Postoria returned the same pagination cursor more than once',
-				{ itemIndex },
-			);
-		}
-		seenCursors.add(nextCursor);
-		cursor = nextCursor;
-	} while (returnAll || posts.length < requestedLimit);
-
+	const { data: posts } = await getMany<PostResponse>(
+		context,
+		itemIndex,
+		`/v1/workspaces/${workspaceId}/posts`,
+		buildListQuery(context, itemIndex),
+	);
 	const simplify = context.getNodeParameter('simplify', itemIndex, true) as boolean;
 	return posts.map((post) => (simplify ? simplifyPost(post) : post));
 }

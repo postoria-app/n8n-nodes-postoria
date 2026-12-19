@@ -11,16 +11,20 @@ export interface PostoriaPagination extends IDataObject {
 export interface PostoriaListResponse<T> extends IDataObject {
 	data: T[];
 	pagination: PostoriaPagination;
+	conversation_version?: number;
 }
 
 export interface WorkspaceResponse extends IDataObject {
 	id: number;
+	team_name?: string;
+	role?: string;
 	name: string;
 	timezone: string;
 }
 
 export interface SocialAccountResponse extends IDataObject {
 	id: number;
+	custom_name?: string | null;
 	name: string;
 	description?: string | null;
 	network: string;
@@ -37,12 +41,15 @@ export interface MediaResponse extends IDataObject {
 	id: number;
 	status: MediaStatus;
 	file_id?: number | null;
+	thumbnail_media_id?: number | null;
+	thumbnail_timestamp_ms?: number | null;
 	error_code?: string | null;
 	error_message?: string | null;
 }
 
 export interface MediaUploadResponse extends IDataObject {
 	id: number;
+	thumbnail_media_id?: number | null;
 	status: MediaStatus;
 	upload: {
 		url: string;
@@ -80,4 +87,6 @@ export interface PostoriaErrorOutput extends IDataObject {
 	request_id?: string;
 	http_code?: string;
 	media_id?: number;
+	retry_after_seconds?: number;
+	rate_limit_reset?: number;
 }

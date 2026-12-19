@@ -9,7 +9,7 @@ interface LocalDateTimeParts {
 }
 
 const LOCAL_DATE_TIME_PATTERN =
-	/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?)?$/;
+	/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3})\d*)?)?)?$/i;
 const EXPLICIT_OFFSET_PATTERN = /(?:Z|[+-]\d{2}:?\d{2})$/i;
 
 function parseLocalDateTime(value: string): LocalDateTimeParts {
@@ -137,7 +137,10 @@ export function toUtcIso(value: string | Date, workflowTimezone: string): string
 		throw new Error('Date-time is required');
 	}
 
-	if (EXPLICIT_OFFSET_PATTERN.test(normalized)) {
+	// Validate the original calendar fields before Date can roll February 30 into March.
+	const local = normalized.replace(EXPLICIT_OFFSET_PATTERN, '');
+	const expected = parseLocalDateTime(local);
+	if (local !== normalized) {
 		const instant = new Date(normalized);
 		if (Number.isNaN(instant.getTime())) {
 			throw new Error('Date-time must be a valid ISO 8601 value');
@@ -145,7 +148,6 @@ export function toUtcIso(value: string | Date, workflowTimezone: string): string
 		return instant.toISOString();
 	}
 
-	const expected = parseLocalDateTime(normalized);
 	const formatter = createFormatter(workflowTimezone);
 	const expectedAsUtc = localPartsAsUtc(expected);
 	const offsetSamples = new Set<number>();

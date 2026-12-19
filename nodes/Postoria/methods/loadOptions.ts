@@ -33,12 +33,15 @@ export async function getSocialAccounts(
 	);
 
 	return [...response.data]
-		.sort((left, right) => left.name.localeCompare(right.name))
 		.map((account) => ({
-			name: `${account.name} (${networkDisplayName(account.network)})`,
+			name: `${account.custom_name?.trim() || account.name} (${networkDisplayName(account.network)})`,
 			value: account.id,
-			description: account.description ?? undefined,
-		}));
+			description:
+				[account.custom_name?.trim() && account.name, account.description]
+					.filter(Boolean)
+					.join(' · ') || undefined,
+		}))
+		.sort((left, right) => left.name.localeCompare(right.name));
 }
 
 export async function getQueues(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {

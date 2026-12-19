@@ -1,4 +1,51 @@
 import type { INodeProperties } from 'n8n-workflow';
+import { NETWORK_OPTIONS } from '../shared/constants';
+
+export const accountFilterOptions: INodeProperties[] = [
+	{
+		displayName: 'Networks',
+		name: 'networks',
+		type: 'multiOptions',
+		options: NETWORK_OPTIONS,
+		default: [],
+		description: 'Only return results for these networks',
+	},
+	{
+		displayName: 'Social Account Names or IDs',
+		name: 'socialAccountIds',
+		type: 'multiOptions',
+		typeOptions: {
+			loadOptionsMethod: 'getSocialAccounts',
+			loadOptionsDependsOn: ['workspaceId.value'],
+		},
+		default: [],
+		description:
+			'Choose from the list, or specify IDs using an <a href="https://docs.n8n.io/code/expressions/">expression</a>',
+	},
+];
+
+export function paginationFields(resource: string, operation: string[]): INodeProperties[] {
+	const show = { resource: [resource], operation };
+	return [
+		{
+			displayName: 'Return All',
+			name: 'returnAll',
+			type: 'boolean',
+			displayOptions: { show },
+			default: false,
+			description: 'Whether to return all results or only up to a given limit',
+		},
+		{
+			displayName: 'Limit',
+			name: 'limit',
+			type: 'number',
+			typeOptions: { minValue: 1, maxValue: 10_000 },
+			displayOptions: { show: { ...show, returnAll: [false] } },
+			default: 50,
+			description: 'Max number of results to return',
+		},
+	];
+}
 
 export const resourceProperty: INodeProperties = {
 	displayName: 'Resource',
@@ -6,6 +53,7 @@ export const resourceProperty: INodeProperties = {
 	type: 'options',
 	noDataExpression: true,
 	options: [
+		{ name: 'Analytics', value: 'analytics' },
 		{
 			name: 'Media',
 			value: 'media',
@@ -22,6 +70,8 @@ export const resourceProperty: INodeProperties = {
 			name: 'Social Account',
 			value: 'socialAccount',
 		},
+		{ name: 'Social Inbox', value: 'socialInbox' },
+		{ name: 'Usage', value: 'usage' },
 		{
 			name: 'Workspace',
 			value: 'workspace',
@@ -38,7 +88,7 @@ export const workspaceProperty: INodeProperties = {
 	required: true,
 	displayOptions: {
 		show: {
-			resource: ['post', 'media', 'socialAccount', 'queue'],
+			resource: ['post', 'media', 'socialAccount', 'queue', 'analytics', 'socialInbox'],
 		},
 	},
 	modes: [

@@ -1,5 +1,9 @@
 import type { INodeProperties } from 'n8n-workflow';
-import { DEFAULT_MEDIA_TIMEOUT_SECONDS, MAX_MEDIA_TIMEOUT_SECONDS } from '../shared/constants';
+import {
+	DEFAULT_MEDIA_TIMEOUT_SECONDS,
+	MAX_EXTERNAL_VIDEO_BYTES,
+	MAX_MEDIA_TIMEOUT_SECONDS,
+} from '../shared/constants';
 
 const showMedia = {
 	resource: ['media'],
@@ -10,9 +14,9 @@ const showUpload = {
 	operation: ['uploadBinary'],
 };
 
-const showImport = {
+const showExternal = {
 	resource: ['media'],
-	operation: ['importFromUrl'],
+	operation: ['registerExternalMedia'],
 };
 
 const showGet = {
@@ -41,6 +45,12 @@ export const mediaProperties: INodeProperties[] = [
 				value: 'importFromUrl',
 				action: 'Import media from a URL',
 				description: 'Import media from a public HTTPS URL and wait until it is ready',
+			},
+			{
+				name: 'Register External Media',
+				value: 'registerExternalMedia',
+				action: 'Register an external video',
+				description: 'Keep a video in external storage for Facebook, Instagram or YouTube',
 			},
 			{
 				name: 'Upload Binary',
@@ -101,12 +111,42 @@ export const mediaProperties: INodeProperties[] = [
 		name: 'url',
 		type: 'string',
 		displayOptions: {
-			show: showImport,
+			show: { resource: ['media'], operation: ['importFromUrl', 'registerExternalMedia'] },
 		},
 		default: '',
 		required: true,
 		placeholder: 'https://example.com/image.jpg',
-		description: 'Public HTTPS URL of the media to import',
+		description:
+			'Public HTTPS URL of the media. External videos must stay available through publishing and retries. YouTube requires HTTP byte ranges.',
+	},
+	{
+		displayName: 'File Size (Bytes)',
+		name: 'fileSize',
+		type: 'number',
+		typeOptions: { minValue: 1, maxValue: MAX_EXTERNAL_VIDEO_BYTES },
+		displayOptions: { show: showExternal },
+		default: 0,
+		required: true,
+		description: 'Exact video size in bytes, up to 5 GiB (5368709120 bytes)',
+	},
+	{
+		displayName: 'Options',
+		name: 'mediaOptions',
+		type: 'collection',
+		placeholder: 'Add Option',
+		default: {},
+		displayOptions: { show: { resource: ['media'], operation: ['uploadBinary', 'importFromUrl'] } },
+		options: [
+			{
+				displayName: 'Thumbnail Timestamp (Milliseconds)',
+				name: 'thumbnailTimestampMs',
+				type: 'number',
+				typeOptions: { minValue: 0, maxValue: 2_147_483_647 },
+				default: 0,
+				description:
+					'Video frame in milliseconds. Use 0 for the first frame. Pair the returned thumbnail_media_id with the video in Post > Create.',
+			},
+		],
 	},
 	{
 		displayName: 'Processing Timeout',

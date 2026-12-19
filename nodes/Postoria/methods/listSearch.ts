@@ -22,12 +22,12 @@ export async function searchWorkspaces(
 	);
 
 	const results: INodeListSearchItems[] = response.data
-		.filter((workspace) => matchesFilter(workspace.name, filter))
-		.sort((left, right) => left.name.localeCompare(right.name))
 		.map((workspace) => ({
-			name: workspace.name,
+			name: [workspace.name, workspace.team_name, workspace.role].filter(Boolean).join(' · '),
 			value: workspace.id,
-		}));
+		}))
+		.filter((workspace) => matchesFilter(workspace.name, filter))
+		.sort((left, right) => left.name.localeCompare(right.name));
 
 	return { results };
 }

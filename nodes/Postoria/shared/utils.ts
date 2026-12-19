@@ -1,10 +1,50 @@
-import type { IDataObject, JsonValue, NodeParameterValueType } from 'n8n-workflow';
+import type {
+	IDataObject,
+	IExecuteFunctions,
+	JsonValue,
+	NodeParameterValueType,
+} from 'n8n-workflow';
 import { NodeApiError, NodeOperationError } from 'n8n-workflow';
 import { SUPPORTED_UPLOAD_TYPES } from './constants';
 import type { PostResponse, PostoriaErrorOutput } from './types';
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+export function getWorkspaceId(context: IExecuteFunctions, itemIndex: number): number {
+	return parsePositiveInteger(
+		context.getNodeParameter('workspaceId', itemIndex, undefined, { extractValue: true }),
+		'Workspace ID',
+	);
+}
+
+export function parameterObject(
+	context: IExecuteFunctions,
+	name: string,
+	itemIndex: number,
+): Record<string, unknown> {
+	const value = context.getNodeParameter(name, itemIndex, {}) as unknown;
+	return isRecord(value) ? value : {};
+}
+
+export function nonNegativeInteger(value: unknown, fieldName: string): number {
+	const number = typeof value === 'string' && value.trim() ? Number(value) : value;
+	if (
+		typeof number !== 'number' ||
+		!Number.isInteger(number) ||
+		number < 0 ||
+		number > 2_147_483_647
+	) {
+		throw new Error(`${fieldName} must be an integer between 0 and 2147483647`);
+	}
+	return number;
+}
+
+export function accountFilters(filters: Record<string, unknown>): IDataObject {
+	const ids = parsePositiveIntegerList(filters.socialAccountIds, 'Social Account IDs');
+	if (ids.length > 100) throw new Error('Select at most 100 social accounts');
+	return compactObject({ social_account_ids: ids, networks: parseStringList(filters.networks) });
 }
 
 export function toJsonValue(value: unknown): JsonValue {
@@ -152,6 +192,10 @@ export function errorToOutput(error: unknown): PostoriaErrorOutput {
 		if (typeof context.http_code === 'string') output.http_code = context.http_code;
 		if (typeof context.http_code === 'number') output.http_code = String(context.http_code);
 		if (typeof context.media_id === 'number') output.media_id = context.media_id;
+		if (typeof context.retry_after_seconds === 'number')
+			output.retry_after_seconds = context.retry_after_seconds;
+		if (typeof context.rate_limit_reset === 'number')
+			output.rate_limit_reset = context.rate_limit_reset;
 	}
 
 	return output;

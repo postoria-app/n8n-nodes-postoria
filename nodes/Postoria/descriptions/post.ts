@@ -6,6 +6,7 @@ import {
 	REPOST_FREQUENCY_OPTIONS,
 } from '../shared/constants';
 import { queueLocatorProperty } from './common';
+import { mediaAttachmentFields, networkProperties } from './postOptions';
 
 const showPost = {
 	resource: ['post'],
@@ -149,7 +150,7 @@ export const postProperties: INodeProperties[] = [
 		default: '',
 		placeholder: '101, 102',
 		description:
-			'Comma-separated Postoria media IDs. An expression may also return an array of IDs. Every media item must have ready status.',
+			'Comma-separated ready media IDs or an array expression. For video covers, leave this empty and use Additional Fields > Media Attachments.',
 	},
 	{
 		displayName: 'Link URL',
@@ -205,6 +206,14 @@ export const postProperties: INodeProperties[] = [
 				description: 'Comment to publish after the post',
 			},
 			{
+				displayName: 'Is AI Generated',
+				name: 'isAiGenerated',
+				type: 'boolean',
+				default: false,
+				description: 'Whether to request an AI-generated content disclosure where supported',
+			},
+			...mediaAttachmentFields,
+			{
 				displayName: 'Repost Frequency',
 				name: 'repostFrequency',
 				type: 'options',
@@ -222,6 +231,7 @@ export const postProperties: INodeProperties[] = [
 			},
 		],
 	},
+	...networkProperties,
 	{
 		displayName: 'YouTube Options',
 		name: 'youtubeOptions',
@@ -240,6 +250,14 @@ export const postProperties: INodeProperties[] = [
 				type: 'string',
 				default: '',
 				description: 'YouTube category name or ID accepted by Postoria',
+			},
+			{
+				displayName: 'Has Paid Product Placement',
+				name: 'hasPaidProductPlacement',
+				type: 'boolean',
+				default: false,
+				description:
+					'Whether the video includes paid promotion. Leave this option out to make no declaration.',
 			},
 			{
 				displayName: 'Made for Kids',

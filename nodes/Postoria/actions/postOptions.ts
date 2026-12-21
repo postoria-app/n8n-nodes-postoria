@@ -146,6 +146,7 @@ export function buildPostOptions(
 		instagram: {
 			...locationOptions(instagram),
 			collaborators: instagramCollaborators(instagram.collaborators),
+			is_paid_partnership: instagram.isPaidPartnership,
 			user_tags: instagramTags(instagram, taggedMedia, fields.contentType),
 			publish_as_trial_reel: instagram.publishAsTrialReel,
 			auto_share_if_performs_well: instagram.autoShareIfPerformsWell,

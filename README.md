@@ -72,7 +72,7 @@ n8n stores the value in its credentials system. The node does not log or persist
 
 Use **Additional Fields** for the first comment, delay, repost settings, AI disclosure and content type. Postoria infers the type unless you override it. Choose Story or Reel explicitly, or Document for a LinkedIn PDF.
 
-Network options cover Facebook and Instagram locations and sharing to Stories, Instagram collaborators, user tags and Trial Reels, Pinterest Pin details, Google Business Profile buttons, Tumblr tags, YouTube and TikTok settings. Leave **Has Paid Product Placement** out to omit the YouTube declaration. Switching it off explicitly declares no paid promotion.
+Network options cover Facebook and Instagram locations and sharing to Stories, Instagram collaborators, user tags, **Paid Partnership** and Trial Reels, Pinterest Pin details, Google Business Profile buttons, Tumblr tags, YouTube and TikTok settings. Leave **Has Paid Product Placement** out to omit the YouTube declaration. Switching it off explicitly declares no paid promotion.
 
 Set Instagram tags with **User Tags** or **User Tags (JSON)**. Each tag references an attached `media_id` and a `username` without @. Include `x` and `y` from 0 to 1 for photos. Omit coordinates for videos and Reels. See [Instagram options](https://postoria.io/help-center/postoria-public-api#instagram-options).
 

@@ -169,6 +169,13 @@ export const networkProperties: INodeProperties[] = [
 		},
 		locationId,
 		{
+			displayName: 'Paid Partnership',
+			name: 'isPaidPartnership',
+			type: 'boolean',
+			default: false,
+			description: 'Whether to request the Paid partnership label on Instagram',
+		},
+		{
 			displayName: 'Publish as Trial Reel',
 			name: 'publishAsTrialReel',
 			type: 'boolean',
